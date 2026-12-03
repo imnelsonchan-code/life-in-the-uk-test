@@ -7,6 +7,7 @@ backup/
 life-in-the-uk-test.apk
 *.apk
 *.pdf
+!docs/print/*.pdf
 
 # ---------------------------------------------------------------------------
 # OS / editor cruft
