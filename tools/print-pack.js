@@ -5,7 +5,8 @@
  * Output (two separate documents):
  *   docs/print/Life_in_UK_Question_Pack.html  — questions by category, numbered
  *   docs/print/Life_in_UK_Answer_Sheet.html   — matching answer grid
- * Same base names with .pdf are also produced via headless Chrome when available.
+ * Same base names with .pdf are also produced via headless Chrome when available,
+ * then normalized with Ghostscript so Adobe Acrobat Reader opens them reliably.
  *
  * Usage:  node tools/print-pack.js
  */
@@ -149,18 +150,43 @@ fs.writeFileSync(outA, aHtml);
 console.log(`Wrote ${outQ} — ${total} questions`);
 console.log(`Wrote ${outA} — ${total} answers`);
 
+// Chrome's Skia/PDF output is valid for many viewers but Adobe Reader often reports
+// "not supported or damaged" on its tagged PDFs. Ghostscript rewrites to PDF 1.7.
+function repairPdf(pdfPath) {
+  const tmp = `${pdfPath}.repair-tmp.pdf`;
+  try {
+    execFileSync('gs', [
+      '-q', '-dNOPAUSE', '-dBATCH', '-sDEVICE=pdfwrite',
+      '-dCompatibilityLevel=1.7',
+      '-dPDFSETTINGS=/prepress',
+      `-sOutputFile=${tmp}`,
+      pdfPath,
+    ], { stdio: 'pipe' });
+    fs.renameSync(tmp, pdfPath);
+    console.log(`Normalized ${pdfPath} for Adobe Reader`);
+  } catch {
+    try {
+      fs.unlinkSync(tmp);
+    } catch {
+      /* ignore */
+    }
+    console.log(`(skipped PDF normalize — install ghostscript: gs)`);
+  }
+}
+
 // ---------- Optional: PDF via headless Chrome ----------
 function toPdf(htmlPath) {
   const pdfPath = htmlPath.replace(/\.html$/, '.pdf');
   try {
     execFileSync('google-chrome', [
-      '--headless', '--disable-gpu', '--no-sandbox', '--no-pdf-header-footer',
+      '--headless=new', '--disable-gpu', '--no-sandbox', '--no-pdf-header-footer',
       `--print-to-pdf=${pdfPath}`, `file://${htmlPath}`,
     ], { stdio: 'pipe' });
-    if (fs.statSync(pdfPath).size > 1000) console.log(`Wrote ${pdfPath}`);
-    else throw new Error('empty pdf');
-  } catch (e) {
-    console.log(`(skipped PDF for ${path.basename(htmlPath)} — open in Chrome and Print to PDF manually)`);
+    if (fs.statSync(pdfPath).size <= 1000) throw new Error('empty pdf');
+    repairPdf(pdfPath);
+    console.log(`Wrote ${pdfPath}`);
+  } catch {
+    console.log(`(skipped PDF for ${path.basename(htmlPath)} — open HTML in Chrome, Print to PDF)`);
   }
 }
 toPdf(outQ);
