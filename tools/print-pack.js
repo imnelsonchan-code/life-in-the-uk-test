@@ -157,7 +157,8 @@ function repairPdf(pdfPath) {
   try {
     execFileSync('gs', [
       '-q', '-dNOPAUSE', '-dBATCH', '-sDEVICE=pdfwrite',
-      '-dCompatibilityLevel=1.7',
+      '-dCompatibilityLevel=1.4',
+      '-dUseObjectStreams=false',
       '-dPDFSETTINGS=/prepress',
       `-sOutputFile=${tmp}`,
       pdfPath,
